@@ -12,6 +12,7 @@
   const ParticleSystem = CM.ParticleSystem;
   const TankRenderer = CM.TankRenderer;
   const ManometerRenderer = CM.ManometerRenderer;
+  const FluidPhysics = CM.FluidPhysics;
 
   function boot() {
     const canvas = document.getElementById('game-canvas');
@@ -20,9 +21,13 @@
     const viewport = Canvas.createCanvasViewport(canvas);
     const store = State.createGameStore({ totalLevels: 2 });
     const particles = ParticleSystem ? ParticleSystem.createParticleSystem() : null;
+    const fluid = FluidPhysics ? FluidPhysics.createFluidSimulation() : null;
+    let previewDelta = 0;
 
     function update(dt) {
       store.state.worldTime += dt;
+      previewDelta = Math.sin(store.state.worldTime * 0.75) * 6;
+      if (fluid) fluid.update(dt, previewDelta);
       if (particles) particles.update(dt);
     }
 
@@ -42,10 +47,10 @@
       viewport.enterWorldSpace();
       if (particles) particles.renderAmbient(ctx, t);
       if (ManometerRenderer) {
-        const previewDelta = Math.sin(t * 0.8) * 6;
         ManometerRenderer.render(ctx, {
-          leftOffset: previewDelta * 11,
-          rightOffset: -previewDelta * 11,
+          leftOffset: fluid ? fluid.state.leftOffset : previewDelta * 11,
+          rightOffset: fluid ? fluid.state.rightOffset : -previewDelta * 11,
+          ripple: fluid ? fluid.state.ripple : 0,
           deltaP: previewDelta,
           balanced: Math.abs(previewDelta) < 0.35,
           time: t
@@ -53,8 +58,9 @@
       }
       if (TankRenderer) {
         TankRenderer.render(ctx, {
-          pressureA: 14 + Math.sin(t * 0.8) * 3,
-          pressureB: 14 - Math.sin(t * 0.8) * 3,
+          pressureA: 14 + previewDelta * 0.5,
+          pressureB: 14 - previewDelta * 0.5,
+          balanced: Math.abs(previewDelta) < 0.35,
           time: t,
           showAux: false
         });
