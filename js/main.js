@@ -13,6 +13,7 @@
   const Rails = CM.Rails;
   const Validation = CM.Validation;
   const Rules = CM.Rules;
+  const Barriers = CM.Barriers;
   const InputController = CM.InputController;
   const BackgroundRenderer = CM.BackgroundRenderer;
   const CoralRenderer = CM.CoralRenderer;
@@ -21,6 +22,7 @@
   const ManometerRenderer = CM.ManometerRenderer;
   const ConduitRenderer = CM.ConduitRenderer;
   const RailRenderer = CM.RailRenderer;
+  const BarrierRenderer = CM.BarrierRenderer;
   const NodeRenderer = CM.NodeRenderer;
   const Level1 = CM.Level1;
   const Level2 = CM.Level2;
@@ -40,6 +42,7 @@
 
     let activeLevel = null;
     let activeNodes = [];
+    let activeBarriers = [];
     let pressureState = null;
     let repulsionArcs = [];
 
@@ -70,6 +73,7 @@
       if (!factory) return;
       activeLevel = factory();
       activeNodes = Nodes.createNodes(activeLevel.nodes);
+      activeBarriers = Barriers ? Barriers.createBarriers(activeLevel.barriers) : [];
       Nodes.syncNodeTargets(activeNodes, Rails, activeLevel.rails);
       Nodes.snapNodesToTargets(activeNodes);
       repulsionArcs = [];
@@ -254,6 +258,10 @@
         if (store.state.screen === State.SCREENS.PLAYING) {
           store.tickFeedback(dt, activeLevel.hint);
 
+          if (Barriers && activeBarriers.length) {
+            Barriers.updateBarriers(activeBarriers, dt);
+          }
+
           if (Rules) {
             const res = Rules.stepLevelConditions(store.state, pressureState, dt);
             if (pressureState.isBalanced && particles && Math.random() < dt * 9) {
@@ -340,6 +348,9 @@
           slotPreviews: computePreviews(),
           hoveredSlot: iState.hoveredSlot
         });
+        if (BarrierRenderer && activeBarriers.length) {
+          BarrierRenderer.render(ctx, activeBarriers, activeLevel.rails, t);
+        }
         NodeRenderer.render(ctx, activeNodes, {
           time: t,
           selectedId: iState.selectedId,
