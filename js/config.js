@@ -43,22 +43,23 @@
   };
 
   const LAYOUT = {
-    tankWidth: 132,
-    tankHeight: 330,
-    tankY: 222,
-    tankAX: 84,
-    tankBX: 984,
+    tankWidth: 124,
+    tankHeight: 326,
+    tankY: 200,
+    tankAX: 52,
+    tankBX: 1024,
     manometerCenterX: 600,
-    manometerTopY: 162,
-    manometerBottomY: 618,
-    manometerHalfSpan: 112,
-    manometerTubeWidth: 26,
+    manometerTopY: 208,
+    manometerBottomY: 578,
+    manometerNeutralY: 392,
+    manometerHalfSpan: 366,
+    manometerTubeWidth: 28,
     auxCenterX: 600,
     auxCenterY: 112,
     auxRadius: 34,
-    railLeftX: 256,
-    railRightX: 944,
-    nodeRadius: 24
+    railLeftX: 304,
+    railRightX: 896,
+    nodeRadius: 23
   };
 
   const PHYSICS = {

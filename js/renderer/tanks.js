@@ -198,18 +198,19 @@
     drawBrassCap(ctx, x - 4, y + 2, w + 8, 20);
     drawBrassCap(ctx, x - 4, y + h - 22, w + 8, 22);
 
-    // Side brass elbow fitting heading toward the U-tube manometer
-    const elbowX = side === 'left' ? x + w - 2 : x - 28;
-    const elbowY = y + h - 62;
-    const pipeGrad = ctx.createLinearGradient(elbowX, elbowY, elbowX, elbowY + 26);
+    // Side brass flange connecting tank top gas dome toward the U-tube arm
+    const pipeLen = 46;
+    const elbowX = side === 'left' ? x + w - 2 : x - pipeLen + 2;
+    const elbowY = y + 30;
+    const pipeGrad = ctx.createLinearGradient(elbowX, elbowY, elbowX, elbowY + 20);
     pipeGrad.addColorStop(0, COLORS.brassLight);
     pipeGrad.addColorStop(0.5, COLORS.brassMid);
     pipeGrad.addColorStop(1, COLORS.brassDark);
     ctx.fillStyle = pipeGrad;
-    ctx.fillRect(elbowX, elbowY, 30, 22);
-    ctx.strokeStyle = 'rgba(255, 232, 175, 0.3)';
+    ctx.fillRect(elbowX, elbowY, pipeLen, 18);
+    ctx.strokeStyle = 'rgba(255, 232, 175, 0.35)';
     ctx.lineWidth = 1.2;
-    ctx.strokeRect(elbowX, elbowY, 30, 22);
+    ctx.strokeRect(elbowX, elbowY, pipeLen, 18);
 
     // Chamber name engraved plaque
     ctx.fillStyle = 'rgba(6, 30, 44, 0.88)';

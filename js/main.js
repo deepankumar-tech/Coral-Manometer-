@@ -11,6 +11,7 @@
   const CoralRenderer = CM.CoralRenderer;
   const ParticleSystem = CM.ParticleSystem;
   const TankRenderer = CM.TankRenderer;
+  const ManometerRenderer = CM.ManometerRenderer;
 
   function boot() {
     const canvas = document.getElementById('game-canvas');
@@ -40,16 +41,26 @@
 
       viewport.enterWorldSpace();
       if (particles) particles.renderAmbient(ctx, t);
+      if (ManometerRenderer) {
+        const previewDelta = Math.sin(t * 0.8) * 6;
+        ManometerRenderer.render(ctx, {
+          leftOffset: previewDelta * 11,
+          rightOffset: -previewDelta * 11,
+          deltaP: previewDelta,
+          balanced: Math.abs(previewDelta) < 0.35,
+          time: t
+        });
+      }
       if (TankRenderer) {
         TankRenderer.render(ctx, {
-          pressureA: 17,
-          pressureB: 9,
+          pressureA: 14 + Math.sin(t * 0.8) * 3,
+          pressureB: 14 - Math.sin(t * 0.8) * 3,
           time: t,
           showAux: false
         });
       }
       if (CoralRenderer) {
-        CoralRenderer.render(ctx, t, 0.2);
+        CoralRenderer.render(ctx, t, 0.25);
       }
       if (particles) particles.renderBursts(ctx);
       viewport.exitWorldSpace();
