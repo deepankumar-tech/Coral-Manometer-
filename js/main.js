@@ -22,6 +22,7 @@
   const RailRenderer = CM.RailRenderer;
   const NodeRenderer = CM.NodeRenderer;
   const Level1 = CM.Level1;
+  const Level2 = CM.Level2;
 
   function boot() {
     const canvas = document.getElementById('game-canvas');
@@ -30,6 +31,7 @@
     const viewport = Canvas.createCanvasViewport(canvas);
     const levels = [];
     if (Level1) levels.push(Level1.createLevel1);
+    if (Level2) levels.push(Level2.createLevel2);
 
     const store = State.createGameStore({ totalLevels: Math.max(1, levels.length) });
     const particles = ParticleSystem ? ParticleSystem.createParticleSystem() : null;
@@ -319,6 +321,9 @@
       TankRenderer.render(ctx, {
         pressureA: pState.pressureA,
         pressureB: pState.pressureB,
+        pressureC: pState.pressureC,
+        auxSafeMin: pState.auxSafeMin,
+        auxSafeMax: pState.auxSafeMax,
         balanced: pState.isBalanced,
         time: t,
         showAux: Boolean(activeLevel && activeLevel.hasAux)
