@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="description" content="Coral Manometer — An interactive underwater hydrostatic pressure balancing puzzle game powered by HTML5 Canvas.">
+  <meta name="theme-color" content="#041f30">
+  <title>Coral Manometer — Reef Pressure Puzzle</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <main class="stage-wrapper" aria-label="Coral Manometer Game Stage">
+      <canvas id="game-canvas" width="1200" height="720" tabindex="0" aria-label="Interactive reef pressure balancing simulation"></canvas>
+
+      <!-- Top HUD Overlay -->
+      <header id="hud-top" class="hud-bar hidden" aria-live="polite">
+        <div class="hud-group hud-left">
+          <div class="hud-pill level-pill">
+            <span class="hud-label">Chamber</span>
+            <strong id="hud-level">1 / 2</strong>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label">Score</span>
+            <strong id="hud-score">0</strong>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label">Moves</span>
+            <strong id="hud-moves">0</strong>
+          </div>
+          <div id="hud-integrity-pill" class="hud-pill hidden">
+            <span class="hud-label">Hull</span>
+            <strong id="hud-integrity">100%</strong>
+          </div>
+        </div>
+
+        <div class="hud-group hud-center">
+          <div class="hud-meter-wrap" aria-label="Pressure equilibrium hold meter">
+            <span class="hud-label">Equilibrium Hold</span>
+            <div class="hud-meter-track">
+              <div id="hud-stability-fill" class="hud-meter-fill"></div>
+            </div>
+          </div>
+          <div class="hud-pill timer-pill">
+            <span class="hud-label">Tide</span>
+            <strong id="hud-timer">01:30</strong>
+          </div>
+        </div>
+
+        <div class="hud-group hud-right">
+          <button id="btn-rules" class="icon-btn" type="button" title="Rules & Controls (H)" aria-label="Rules and controls">?</button>
+          <button id="btn-mute" class="icon-btn" type="button" title="Toggle Audio (M)" aria-label="Toggle audio">♪</button>
+          <button id="btn-restart" class="icon-btn" type="button" title="Restart Level (R)" aria-label="Restart level">↻</button>
+          <button id="btn-pause" class="icon-btn" type="button" title="Pause Game (P)" aria-label="Pause game">❚❚</button>
+        </div>
+      </header>
+
+      <!-- Bottom Feedback Strip -->
+      <footer id="hud-bottom" class="hud-footer hidden">
+        <span id="hud-feedback" class="feedback-text">Balance Tank A and Tank B by sliding charged coral nodes along the rails.</span>
+        <span class="controls-hint">Drag or click nodes · Arrows / Tab + Enter · P Pause · R Restart</span>
+      </footer>
+
+      <!-- Title Overlay -->
+      <section id="screen-title" class="overlay-screen" aria-label="Title screen">
+        <div class="overlay-card title-card">
+          <p class="eyebrow">Deep Reef Calibration Lab</p>
+          <h1 class="game-title">Coral <span>Manometer</span></h1>
+          <p class="subtitle">Slide bioluminescent pressure nodes along brass calibration rails to equalize twin reef tanks across the U-tube manometer.</p>
+          <div class="level-select" role="group" aria-label="Select chamber level">
+            <button id="btn-select-l1" class="level-chip active" type="button" data-level="0">1 · Reef Calibration</button>
+            <button id="btn-select-l2" class="level-chip" type="button" data-level="1">2 · Calcifying Tide</button>
+          </div>
+          <div class="button-row">
+            <button id="btn-play" class="btn btn-primary" type="button">Begin Calibration</button>
+            <button id="btn-title-rules" class="btn btn-ghost" type="button">How to Play</button>
+          </div>
+          <p class="best-score-line">Best Score: <strong id="title-best-score">0</strong></p>
+        </div>
+      </section>
+
+      <!-- Rules Overlay -->
+      <section id="screen-rules" class="overlay-screen hidden" aria-label="How to play">
+        <div class="overlay-card rules-card">
+          <h2>Calibration Guide</h2>
+          <ul class="rules-list">
+            <li><strong class="accent-amber">+ Pressurizer</strong> coral adds pressure; <strong class="accent-cyan">− Vacuum</strong> coral removes pressure.</li>
+            <li>Slots multiply a node's effect: outer slots apply <strong>2×</strong> leverage to their connected tank; inner slots apply <strong>1×</strong>.</li>
+            <li><strong>Occupancy:</strong> Each rail slot holds only one node. Nodes cannot pass through occupied slots.</li>
+            <li><strong>Identical-Charge Repulsion:</strong> Same-charge nodes (<code>+</code> &amp; <code>+</code>, or <code>−</code> &amp; <code>−</code>) cannot sit adjacent or cross on the same rail.</li>
+            <li><strong>Manometer Physics:</strong> Higher Tank A pressure pushes the left fluid column <em>down</em> and the right column <em>up</em>. Hold <code>ΔP ≈ 0</code> to calibrate.</li>
+            <li><strong>Level 2 Barriers:</strong> Watch the amber telegraph bar before calcifying tide barriers crystallize and block rail slots.</li>
+          </ul>
+          <div class="button-row">
+            <button id="btn-close-rules" class="btn btn-primary" type="button">Got It</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="screen-pause" class="overlay-screen hidden" aria-label="Pause screen">
+        <div class="overlay-card compact-card">
+          <h2>Calibration Paused</h2>
+          <p class="subtitle">Current pressure state is frozen.</p>
+          <div class="button-row">
+            <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
+            <button id="btn-pause-restart" class="btn btn-ghost" type="button">Restart</button>
+            <button id="btn-pause-title" class="btn btn-ghost" type="button">Title</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Level Complete Overlay -->
+      <section id="screen-level-complete" class="overlay-screen hidden" aria-label="Level complete">
+        <div class="overlay-card compact-card">
+          <p class="eyebrow success-text">Equilibrium Stabilized</p>
+          <h2 id="complete-title">Chamber Calibrated!</h2>
+          <div id="complete-breakdown" class="score-breakdown"></div>
+          <div class="button-row">
+            <button id="btn-next-level" class="btn btn-primary" type="button">Next Chamber</button>
+            <button id="btn-complete-replay" class="btn btn-ghost" type="button">Replay</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="screen-game-over" class="overlay-screen hidden" aria-label="Game over">
+        <div class="overlay-card compact-card">
+          <p class="eyebrow danger-text">Calibration Failed</p>
+          <h2 id="gameover-title">Pressure Lost</h2>
+          <p id="gameover-reason" class="subtitle"></p>
+          <div class="button-row">
+            <button id="btn-retry" class="btn btn-primary" type="button">Try Again</button>
+            <button id="btn-gameover-title" class="btn btn-ghost" type="button">Title</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Victory Overlay -->
+      <section id="screen-victory" class="overlay-screen hidden" aria-label="Victory">
+        <div class="overlay-card compact-card">
+          <p class="eyebrow success-text">Reef Network Synchronized</p>
+          <h2>All Chambers Calibrated!</h2>
+          <div id="victory-breakdown" class="score-breakdown"></div>
+          <div class="button-row">
+            <button id="btn-victory-replay" class="btn btn-primary" type="button">Play Again</button>
+            <button id="btn-victory-title" class="btn btn-ghost" type="button">Title</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="js/config.js"></script>
+</body>
+</html>
