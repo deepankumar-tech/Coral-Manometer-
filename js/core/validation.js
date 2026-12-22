@@ -3,13 +3,23 @@
  * Validates slot bounds, rail occupancy, and path clearance during node sliding.
  */
 (function (root, factory) {
-  const exported = factory();
+  const Nodes =
+    (root.CoralManometer && root.CoralManometer.Nodes) ||
+    (typeof require === 'function' ? require('./nodes.js') : null);
+  const exported = factory(Nodes);
   if (typeof module === 'object' && module.exports) {
     module.exports = exported;
   }
   root.CoralManometer = root.CoralManometer || {};
   root.CoralManometer.Validation = exported;
-})(typeof globalThis !== 'undefined' ? globalThis : window, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : window, function (Nodes) {
+  function sameCharge(a, b) {
+    if (Nodes && Nodes.haveIdenticalCharge) {
+      return Nodes.haveIdenticalCharge(a, b);
+    }
+    return Boolean(a && b && a.charge === b.charge);
+  }
+
   function getOccupant(nodes, railId, slotIndex, excludeNodeId) {
     return (
       (nodes || []).find(function (n) {
@@ -25,6 +35,17 @@
       const occ = getOccupant(nodes, movingNode.railId, s, movingNode.id);
       if (occ) {
         return { occupant: occ, slotIndex: s };
+      }
+    }
+    return null;
+  }
+
+  function findAdjacentSameCharge(nodes, movingNode, targetSlot) {
+    const neighbors = [targetSlot - 1, targetSlot + 1];
+    for (let i = 0; i < neighbors.length; i++) {
+      const occ = getOccupant(nodes, movingNode.railId, neighbors[i], movingNode.id);
+      if (occ && sameCharge(movingNode, occ)) {
+        return occ;
       }
     }
     return null;
@@ -48,10 +69,13 @@
 
     const directOccupant = getOccupant(nodes, rail.id, targetSlot, node.id);
     if (directOccupant) {
+      const repelled = sameCharge(node, directOccupant);
       return {
         valid: false,
-        code: 'occupied',
-        reason: `Slot occupied by ${directOccupant.label}. Each socket holds one coral node.`,
+        code: repelled ? 'same_charge_collision' : 'occupied',
+        reason: repelled
+          ? `Identical charge repulsion! (${node.charge}) cannot collide with (${directOccupant.charge}).`
+          : `Slot occupied by ${directOccupant.label}. Each socket holds one coral node.`,
         blockerNode: directOccupant,
         blockedSlot: targetSlot
       };
@@ -59,12 +83,26 @@
 
     const pathHit = findPathOccupant(nodes, node, targetSlot);
     if (pathHit) {
+      const repelled = sameCharge(node, pathHit.occupant);
       return {
         valid: false,
-        code: 'path_blocked',
-        reason: `Path blocked by ${pathHit.occupant.label} at slot ${pathHit.slotIndex + 1}.`,
+        code: repelled ? 'same_charge_collision' : 'path_blocked',
+        reason: repelled
+          ? `Repelled along rail! (${node.charge}) cannot cross identical charge (${pathHit.occupant.charge}).`
+          : `Path blocked by ${pathHit.occupant.label} at slot ${pathHit.slotIndex + 1}.`,
         blockerNode: pathHit.occupant,
         blockedSlot: pathHit.slotIndex
+      };
+    }
+
+    const adjacentSame = findAdjacentSameCharge(nodes, node, targetSlot);
+    if (adjacentSame) {
+      return {
+        valid: false,
+        code: 'same_charge_repulsion',
+        reason: `Identical charges (${node.charge} / ${adjacentSame.charge}) repel — leave a gap or opposite charge between them.`,
+        blockerNode: adjacentSame,
+        blockedSlot: adjacentSame.slotIndex
       };
     }
 
@@ -90,6 +128,8 @@
       });
       if (res.valid) {
         statuses.push('valid');
+      } else if (res.code === 'same_charge_repulsion' || res.code === 'same_charge_collision') {
+        statuses.push('repulsion');
       } else {
         statuses.push('blocked');
       }
@@ -103,6 +143,7 @@
   return {
     getOccupant,
     findPathOccupant,
+    findAdjacentSameCharge,
     validateMove,
     computeSlotPreviews
   };
