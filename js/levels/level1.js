@@ -62,7 +62,7 @@
       overloadDeltaThreshold: 12.5,
       timeLimit: 90,
       requiredStabilityTime: 2.5,
-      parMoves: 3,
+      parMoves: 4,
       maxIntegrity: 100,
       rails,
       nodes,
