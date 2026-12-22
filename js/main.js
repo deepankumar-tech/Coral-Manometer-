@@ -8,6 +8,7 @@
   const Canvas = CM.Canvas;
   const State = CM.State;
   const BackgroundRenderer = CM.BackgroundRenderer;
+  const CoralRenderer = CM.CoralRenderer;
 
   function boot() {
     const canvas = document.getElementById('game-canvas');
@@ -21,13 +22,9 @@
     }
 
     function render(ctx, vp) {
+      const t = store.state.worldTime;
       if (BackgroundRenderer) {
-        BackgroundRenderer.render(
-          ctx,
-          viewport,
-          store.state.worldTime,
-          store.state.currentLevelIndex === 1
-        );
+        BackgroundRenderer.render(ctx, viewport, t, store.state.currentLevelIndex === 1);
       } else {
         const grad = ctx.createLinearGradient(0, 0, 0, vp.cssHeight);
         grad.addColorStop(0, Config.COLORS.deepTop);
@@ -36,6 +33,12 @@
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, vp.cssWidth, vp.cssHeight);
       }
+
+      viewport.enterWorldSpace();
+      if (CoralRenderer) {
+        CoralRenderer.render(ctx, t, 0.2);
+      }
+      viewport.exitWorldSpace();
     }
 
     viewport.startLoop(update, render);
