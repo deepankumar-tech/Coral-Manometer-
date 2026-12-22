@@ -26,6 +26,7 @@
   const NodeRenderer = CM.NodeRenderer;
   const Level1 = CM.Level1;
   const Level2 = CM.Level2;
+  const HUD = CM.HUD;
 
   function boot() {
     const canvas = document.getElementById('game-canvas');
@@ -45,6 +46,21 @@
     let activeBarriers = [];
     let pressureState = null;
     let repulsionArcs = [];
+    let hud = null;
+
+    function previewLevel(index) {
+      const factory = levels[index] || levels[0];
+      if (!factory) return;
+      activeLevel = factory();
+      activeNodes = Nodes.createNodes(activeLevel.nodes);
+      activeBarriers = Barriers ? Barriers.createBarriers(activeLevel.barriers) : [];
+      Nodes.syncNodeTargets(activeNodes, Rails, activeLevel.rails);
+      Nodes.snapNodesToTargets(activeNodes);
+      repulsionArcs = [];
+      store.state.currentLevelIndex = index;
+      recalcPressure(true);
+      if (hud) hud.sync(activeLevel);
+    }
 
     function recalcPressure(snapFluid) {
       if (!activeLevel || !PressurePhysics) return;
@@ -148,6 +164,26 @@
       return true;
     }
 
+    function handleAction(action) {
+      if (action === 'pause') {
+        store.togglePause();
+      } else if (action === 'restart') {
+        if (store.state.screen !== State.SCREENS.TITLE) {
+          loadLevel(store.state.currentLevelIndex);
+        }
+      } else if (action === 'mute') {
+        store.toggleMute();
+      } else if (action === 'rules') {
+        if (store.state.screen === State.SCREENS.RULES) store.closeRules();
+        else store.openRules();
+      } else if (action === 'escape') {
+        if (store.state.screen === State.SCREENS.RULES) store.closeRules();
+        else if (store.state.screen === State.SCREENS.PLAYING || store.state.screen === State.SCREENS.PAUSED) {
+          store.togglePause();
+        }
+      }
+    }
+
     const input = InputController.createInputController({
       canvas,
       viewport,
@@ -173,52 +209,44 @@
       },
       callbacks: {
         onAttemptMove: attemptMove,
+        onAction: handleAction,
         onPickSound(node) {
           if (particles) particles.emitBubbles(node.x, node.y, 5);
         }
       }
     });
 
-    // Basic title/retry wiring until full HUD module takes over
-    const btnPlay = document.getElementById('btn-play');
-    const titleScreen = document.getElementById('screen-title');
-    if (btnPlay) {
-      btnPlay.addEventListener('click', function () {
-        if (titleScreen) titleScreen.classList.add('hidden');
-        loadLevel(0);
-      });
-    }
-    const btnRetry = document.getElementById('btn-retry');
-    const gameOverScreen = document.getElementById('screen-game-over');
-    if (btnRetry) {
-      btnRetry.addEventListener('click', function () {
-        if (gameOverScreen) gameOverScreen.classList.add('hidden');
-        loadLevel(store.state.currentLevelIndex);
-      });
-    }
-    const btnCompleteReplay = document.getElementById('btn-complete-replay');
-    const completeScreen = document.getElementById('screen-level-complete');
-    if (btnCompleteReplay) {
-      btnCompleteReplay.addEventListener('click', function () {
-        if (completeScreen) completeScreen.classList.add('hidden');
-        loadLevel(store.state.currentLevelIndex);
-      });
-    }
-    const btnNextLevel = document.getElementById('btn-next-level');
-    if (btnNextLevel) {
-      btnNextLevel.addEventListener('click', function () {
-        if (completeScreen) completeScreen.classList.add('hidden');
-        loadLevel(Math.min(levels.length - 1, store.state.currentLevelIndex + 1));
-      });
-    }
-    const btnVictoryReplay = document.getElementById('btn-victory-replay');
-    const victoryScreen = document.getElementById('screen-victory');
-    if (btnVictoryReplay) {
-      btnVictoryReplay.addEventListener('click', function () {
-        if (victoryScreen) victoryScreen.classList.add('hidden');
-        loadLevel(0);
-      });
-    }
+    hud = HUD
+      ? HUD.createHUD(store, {
+          onStartLevel(idx) {
+            loadLevel(idx);
+          },
+          onPreviewLevel(idx) {
+            previewLevel(idx);
+          },
+          onRestart() {
+            loadLevel(store.state.currentLevelIndex);
+          },
+          onNextLevel() {
+            loadLevel(Math.min(levels.length - 1, store.state.currentLevelIndex + 1));
+          },
+          onTogglePause() {
+            store.togglePause();
+          },
+          onToggleMute() {
+            store.toggleMute();
+          },
+          onTitle() {
+            input.clearSelection();
+            store.returnToTitle();
+            previewLevel(store.state.selectedLevelIndex);
+          }
+        })
+      : null;
+
+    store.subscribe(function () {
+      if (hud) hud.sync(activeLevel);
+    });
 
     function finishLevelWin() {
       const breakdown = Rules.calculateScoreBreakdown({
@@ -321,6 +349,8 @@
               finishLevelLoss(res.reason);
             }
           }
+
+          if (hud) hud.sync(activeLevel);
         }
       }
     }
@@ -416,12 +446,9 @@
 
     // Load Level 1 behind the title screen so the live canvas showcases the real apparatus
     if (levels.length) {
-      activeLevel = levels[0]();
-      activeNodes = Nodes.createNodes(activeLevel.nodes);
-      Nodes.syncNodeTargets(activeNodes, Rails, activeLevel.rails);
-      Nodes.snapNodesToTargets(activeNodes);
-      recalcPressure(true);
+      previewLevel(0);
     }
+    if (hud) hud.sync(activeLevel);
 
     viewport.startLoop(update, render);
 
