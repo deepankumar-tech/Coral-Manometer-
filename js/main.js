@@ -26,6 +26,7 @@
   const NodeRenderer = CM.NodeRenderer;
   const Level1 = CM.Level1;
   const Level2 = CM.Level2;
+  const SoundEngine = CM.SoundEngine;
   const HUD = CM.HUD;
 
   function boot() {
@@ -38,6 +39,7 @@
     if (Level2) levels.push(Level2.createLevel2);
 
     const store = State.createGameStore({ totalLevels: Math.max(1, levels.length) });
+    const sound = SoundEngine ? SoundEngine.createSoundEngine(store.state.muted) : null;
     const particles = ParticleSystem ? ParticleSystem.createParticleSystem() : null;
     const fluid = FluidPhysics ? FluidPhysics.createFluidSimulation() : null;
 
@@ -126,6 +128,11 @@
           Nodes.triggerNodeShake(node, 7, 0.34);
           const isRepulse = check.code.indexOf('same_charge') === 0;
           const isBarrier = check.code === 'barrier_blocked';
+          if (sound) {
+            if (isRepulse) sound.playRepulsion();
+            else if (isBarrier) sound.playBarrierCrack();
+            else sound.playBlocked();
+          }
           store.setFeedback(check.reason, isRepulse ? 'warn' : 'danger', 3.2);
           if (check.blockerNode && isRepulse) {
             pushRepulsionArc(node, check.blockerNode);
@@ -151,6 +158,9 @@
       if (fluid) {
         fluid.impulse(pressureState.deltaP * 2.2);
       }
+      if (sound) {
+        sound.playSnap(pressureState.harmony);
+      }
       if (particles) {
         particles.emitBubbles(node.targetX, node.targetY, 10);
       }
@@ -172,7 +182,8 @@
           loadLevel(store.state.currentLevelIndex);
         }
       } else if (action === 'mute') {
-        store.toggleMute();
+        const nextMuted = store.toggleMute();
+        if (sound) sound.setMuted(nextMuted);
       } else if (action === 'rules') {
         if (store.state.screen === State.SCREENS.RULES) store.closeRules();
         else store.openRules();
@@ -211,6 +222,7 @@
         onAttemptMove: attemptMove,
         onAction: handleAction,
         onPickSound(node) {
+          if (sound) sound.playSelect();
           if (particles) particles.emitBubbles(node.x, node.y, 5);
         }
       }
@@ -219,22 +231,30 @@
     hud = HUD
       ? HUD.createHUD(store, {
           onStartLevel(idx) {
+            if (sound) sound.unlock();
+            input.clearSelection();
             loadLevel(idx);
           },
           onPreviewLevel(idx) {
+            if (sound) sound.unlock();
             previewLevel(idx);
           },
           onRestart() {
+            if (sound) sound.unlock();
+            input.clearSelection();
             loadLevel(store.state.currentLevelIndex);
           },
           onNextLevel() {
+            if (sound) sound.unlock();
+            input.clearSelection();
             loadLevel(Math.min(levels.length - 1, store.state.currentLevelIndex + 1));
           },
           onTogglePause() {
             store.togglePause();
           },
           onToggleMute() {
-            store.toggleMute();
+            const nextMuted = store.toggleMute();
+            if (sound) sound.setMuted(nextMuted);
           },
           onTitle() {
             input.clearSelection();
@@ -259,6 +279,7 @@
       });
       const isFinal = store.state.currentLevelIndex >= levels.length - 1;
       input.clearSelection();
+      if (sound) sound.playWin();
       if (particles) {
         particles.emitBloom(600, 360, 42);
         particles.emitBloom(114, 340, 18);
@@ -269,6 +290,7 @@
 
     function finishLevelLoss(reason) {
       input.clearSelection();
+      if (sound) sound.playLose();
       viewport.triggerShake(10, 0.42);
       if (particles) {
         particles.emitShards(600, 560, 20);
@@ -310,6 +332,9 @@
 
           if (Barriers && activeBarriers.length) {
             const bEvents = Barriers.updateBarriers(activeBarriers, dt);
+            if (sound && bEvents.some(function (ev) { return ev.type === 'warning'; })) {
+              sound.playBarrierWarn();
+            }
             const impacts = Barriers.resolveBarrierImpacts(
               bEvents,
               activeNodes,
@@ -317,6 +342,7 @@
               activeBarriers
             );
             if (impacts.length) {
+              if (sound) sound.playBarrierCrack();
               Nodes.syncNodeTargets(activeNodes, Rails, activeLevel.rails);
               impacts.forEach(function (imp) {
                 const dmg = Config.PHYSICS.barrierDamage || 25;
