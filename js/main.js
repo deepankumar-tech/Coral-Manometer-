@@ -12,6 +12,7 @@
   const Nodes = CM.Nodes;
   const Rails = CM.Rails;
   const Validation = CM.Validation;
+  const Rules = CM.Rules;
   const InputController = CM.InputController;
   const BackgroundRenderer = CM.BackgroundRenderer;
   const CoralRenderer = CM.CoralRenderer;
@@ -165,7 +166,7 @@
       }
     });
 
-    // Basic title start wiring until full HUD module is connected
+    // Basic title/retry wiring until full HUD module takes over
     const btnPlay = document.getElementById('btn-play');
     const titleScreen = document.getElementById('screen-title');
     if (btnPlay) {
@@ -173,6 +174,50 @@
         if (titleScreen) titleScreen.classList.add('hidden');
         loadLevel(0);
       });
+    }
+    const btnRetry = document.getElementById('btn-retry');
+    const gameOverScreen = document.getElementById('screen-game-over');
+    if (btnRetry) {
+      btnRetry.addEventListener('click', function () {
+        if (gameOverScreen) gameOverScreen.classList.add('hidden');
+        loadLevel(store.state.currentLevelIndex);
+      });
+    }
+    const btnCompleteReplay = document.getElementById('btn-complete-replay');
+    const completeScreen = document.getElementById('screen-level-complete');
+    if (btnCompleteReplay) {
+      btnCompleteReplay.addEventListener('click', function () {
+        if (completeScreen) completeScreen.classList.add('hidden');
+        loadLevel(store.state.currentLevelIndex);
+      });
+    }
+
+    function finishLevelWin() {
+      const breakdown = Rules.calculateScoreBreakdown({
+        levelIndex: store.state.currentLevelIndex,
+        moves: store.state.moves,
+        parMoves: activeLevel.parMoves,
+        timeRemaining: store.state.timeRemaining,
+        integrity: store.state.integrity,
+        hasBarriers: Boolean(activeLevel.barriers && activeLevel.barriers.length)
+      });
+      const isFinal = store.state.currentLevelIndex >= levels.length - 1;
+      input.clearSelection();
+      if (particles) {
+        particles.emitBloom(600, 360, 42);
+        particles.emitBloom(114, 340, 18);
+        particles.emitBloom(1086, 340, 18);
+      }
+      store.completeLevel(breakdown, isFinal);
+    }
+
+    function finishLevelLoss(reason) {
+      input.clearSelection();
+      viewport.triggerShake(10, 0.42);
+      if (particles) {
+        particles.emitShards(600, 560, 20);
+      }
+      store.failLevel(reason);
     }
 
     function computePreviews() {
@@ -206,17 +251,16 @@
         if (store.state.screen === State.SCREENS.PLAYING) {
           store.tickFeedback(dt, activeLevel.hint);
 
-          // Pressure equalization stabilization timer
-          if (pressureState.isBalanced) {
-            store.state.stabilityTime = Math.min(
-              store.state.requiredStabilityTime,
-              store.state.stabilityTime + dt
-            );
-            if (particles && Math.random() < dt * 9) {
+          if (Rules) {
+            const res = Rules.stepLevelConditions(store.state, pressureState, dt);
+            if (pressureState.isBalanced && particles && Math.random() < dt * 9) {
               particles.emitBubbles(600, 560, 2);
             }
-          } else {
-            store.state.stabilityTime = Math.max(0, store.state.stabilityTime - dt * 1.15);
+            if (res.outcome === 'win') {
+              finishLevelWin();
+            } else if (res.outcome === 'lose') {
+              finishLevelLoss(res.reason);
+            }
           }
         }
       }
