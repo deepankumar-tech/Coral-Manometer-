@@ -101,22 +101,28 @@
         node,
         rail,
         nodes: activeNodes,
+        barriers: activeBarriers,
         targetSlot
       });
 
       if (!check.valid) {
         if (check.code !== 'same') {
           Nodes.triggerNodeShake(node, 7, 0.34);
-          store.setFeedback(check.reason, check.code.indexOf('same_charge') === 0 ? 'warn' : 'danger', 3.2);
-          if (check.blockerNode && check.code.indexOf('same_charge') === 0) {
+          const isRepulse = check.code.indexOf('same_charge') === 0;
+          const isBarrier = check.code === 'barrier_blocked';
+          store.setFeedback(check.reason, isRepulse ? 'warn' : 'danger', 3.2);
+          if (check.blockerNode && isRepulse) {
             pushRepulsionArc(node, check.blockerNode);
             if (particles) {
               const mx = (node.x + check.blockerNode.x) * 0.5;
               const my = (node.y + check.blockerNode.y) * 0.5;
               particles.emitSparks(mx, my, node.charge === '+' ? '#ff9f6e' : '#5ef2ff', 14);
             }
+          } else if (isBarrier && particles) {
+            const bPos = Rails.getSlotPosition(rail, check.blockedSlot);
+            particles.emitShards(bPos.x, bPos.y, 12);
           }
-          viewport.triggerShake(4, 0.16);
+          viewport.triggerShake(isBarrier ? 6 : 4, 0.2);
         }
         return false;
       }
@@ -239,7 +245,8 @@
       return Validation.computeSlotPreviews({
         node,
         rail,
-        nodes: activeNodes
+        nodes: activeNodes,
+        barriers: activeBarriers
       });
     }
 
@@ -259,7 +266,33 @@
           store.tickFeedback(dt, activeLevel.hint);
 
           if (Barriers && activeBarriers.length) {
-            Barriers.updateBarriers(activeBarriers, dt);
+            const bEvents = Barriers.updateBarriers(activeBarriers, dt);
+            const impacts = Barriers.resolveBarrierImpacts(
+              bEvents,
+              activeNodes,
+              activeLevel.rails,
+              activeBarriers
+            );
+            if (impacts.length) {
+              Nodes.syncNodeTargets(activeNodes, Rails, activeLevel.rails);
+              impacts.forEach(function (imp) {
+                const dmg = Config.PHYSICS.barrierDamage || 25;
+                store.applyIntegrityDamage(dmg);
+                Nodes.triggerNodeShake(imp.node, 9, 0.4);
+                const rail = Rails.findRail(activeLevel.rails, imp.barrier.railId);
+                if (rail && particles) {
+                  const pos = Rails.getSlotPosition(rail, imp.barrier.slotIndex);
+                  particles.emitShards(pos.x, pos.y, 18);
+                }
+                store.setFeedback(
+                  `${imp.barrier.label} crystallized on ${imp.node.label}! Hull −${dmg}%`,
+                  'danger',
+                  3.5
+                );
+              });
+              viewport.triggerShake(8, 0.34);
+              recalcPressure(false);
+            }
           }
 
           if (Rules) {

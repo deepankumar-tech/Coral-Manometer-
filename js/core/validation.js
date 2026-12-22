@@ -51,10 +51,23 @@
     return null;
   }
 
+  function findPathBarrier(barriers, railId, startSlot, targetSlot) {
+    if (!barriers || !barriers.length) return null;
+    const step = targetSlot > startSlot ? 1 : -1;
+    for (let s = startSlot + step; step > 0 ? s <= targetSlot : s >= targetSlot; s += step) {
+      const hit = barriers.find(function (b) {
+        return b.phase === 'active' && b.railId === railId && b.slotIndex === s;
+      });
+      if (hit) return hit;
+    }
+    return null;
+  }
+
   function validateMove(params) {
     const node = params.node;
     const rail = params.rail;
     const nodes = params.nodes || [];
+    const barriers = params.barriers || [];
     const targetSlot = params.targetSlot;
 
     if (!node || !rail || !rail.slots) {
@@ -65,6 +78,17 @@
     }
     if (targetSlot === node.slotIndex) {
       return { valid: false, code: 'same', reason: 'Node is already seated in that slot.' };
+    }
+
+    const barrierHit = findPathBarrier(barriers, rail.id, node.slotIndex, targetSlot);
+    if (barrierHit) {
+      return {
+        valid: false,
+        code: 'barrier_blocked',
+        reason: `${barrierHit.label} is calcified at slot ${barrierHit.slotIndex + 1} — wait for the tide to clear!`,
+        blockerBarrier: barrierHit,
+        blockedSlot: barrierHit.slotIndex
+      };
     }
 
     const directOccupant = getOccupant(nodes, rail.id, targetSlot, node.id);
@@ -124,10 +148,13 @@
         node,
         rail,
         nodes: params.nodes,
+        barriers: params.barriers,
         targetSlot: s
       });
       if (res.valid) {
         statuses.push('valid');
+      } else if (res.code === 'barrier_blocked') {
+        statuses.push('barrier');
       } else if (res.code === 'same_charge_repulsion' || res.code === 'same_charge_collision') {
         statuses.push('repulsion');
       } else {
@@ -143,6 +170,7 @@
   return {
     getOccupant,
     findPathOccupant,
+    findPathBarrier,
     findAdjacentSameCharge,
     validateMove,
     computeSlotPreviews

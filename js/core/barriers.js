@@ -98,10 +98,64 @@
     );
   }
 
+  function findSafeEjectionSlot(node, rail, nodes, barriers) {
+    if (!rail || !rail.slots) return node.slotIndex;
+    const candidates = [];
+    for (let s = 0; s < rail.slots.length; s++) {
+      if (s === node.slotIndex) continue;
+      const occupied = (nodes || []).some(function (n) {
+        return n.id !== node.id && n.railId === rail.id && n.slotIndex === s;
+      });
+      const locked = Boolean(getActiveBarrierAt(barriers, rail.id, s));
+      if (!occupied && !locked) {
+        const sameAdjacent = (nodes || []).some(function (n) {
+          return (
+            n.id !== node.id &&
+            n.railId === rail.id &&
+            n.charge === node.charge &&
+            Math.abs(n.slotIndex - s) <= 1
+          );
+        });
+        candidates.push({ slot: s, dist: Math.abs(s - node.slotIndex), penalty: sameAdjacent ? 1 : 0 });
+      }
+    }
+    candidates.sort(function (a, b) {
+      if (a.penalty !== b.penalty) return a.penalty - b.penalty;
+      return a.dist - b.dist;
+    });
+    return candidates.length ? candidates[0].slot : node.slotIndex;
+  }
+
+  function resolveBarrierImpacts(events, nodes, rails, barriers) {
+    const impacts = [];
+    (events || []).forEach(function (ev) {
+      if (ev.type !== 'activated') return;
+      const b = ev.barrier;
+      const trapped = (nodes || []).find(function (n) {
+        return n.railId === b.railId && n.slotIndex === b.slotIndex;
+      });
+      if (!trapped) return;
+      const rail = (rails || []).find(function (r) {
+        return r.id === b.railId;
+      });
+      const ejectedTo = findSafeEjectionSlot(trapped, rail, nodes, barriers);
+      trapped.slotIndex = ejectedTo;
+      impacts.push({
+        barrier: b,
+        node: trapped,
+        ejectedTo,
+        damaged: true
+      });
+    });
+    return impacts;
+  }
+
   return {
     createBarriers,
     updateBarriers,
     getActiveBarrierAt,
-    getWarningBarrierAt
+    getWarningBarrierAt,
+    findSafeEjectionSlot,
+    resolveBarrierImpacts
   };
 });
