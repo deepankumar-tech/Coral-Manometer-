@@ -10,6 +10,7 @@
   const BackgroundRenderer = CM.BackgroundRenderer;
   const CoralRenderer = CM.CoralRenderer;
   const ParticleSystem = CM.ParticleSystem;
+  const TankRenderer = CM.TankRenderer;
 
   function boot() {
     const canvas = document.getElementById('game-canvas');
@@ -39,6 +40,14 @@
 
       viewport.enterWorldSpace();
       if (particles) particles.renderAmbient(ctx, t);
+      if (TankRenderer) {
+        TankRenderer.render(ctx, {
+          pressureA: 17,
+          pressureB: 9,
+          time: t,
+          showAux: false
+        });
+      }
       if (CoralRenderer) {
         CoralRenderer.render(ctx, t, 0.2);
       }
