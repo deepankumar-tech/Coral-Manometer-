@@ -9,6 +9,7 @@
   const State = CM.State;
   const BackgroundRenderer = CM.BackgroundRenderer;
   const CoralRenderer = CM.CoralRenderer;
+  const ParticleSystem = CM.ParticleSystem;
 
   function boot() {
     const canvas = document.getElementById('game-canvas');
@@ -16,9 +17,11 @@
 
     const viewport = Canvas.createCanvasViewport(canvas);
     const store = State.createGameStore({ totalLevels: 2 });
+    const particles = ParticleSystem ? ParticleSystem.createParticleSystem() : null;
 
     function update(dt) {
       store.state.worldTime += dt;
+      if (particles) particles.update(dt);
     }
 
     function render(ctx, vp) {
@@ -35,9 +38,11 @@
       }
 
       viewport.enterWorldSpace();
+      if (particles) particles.renderAmbient(ctx, t);
       if (CoralRenderer) {
         CoralRenderer.render(ctx, t, 0.2);
       }
+      if (particles) particles.renderBursts(ctx);
       viewport.exitWorldSpace();
     }
 
