@@ -19,6 +19,7 @@
   const ParticleSystem = CM.ParticleSystem;
   const TankRenderer = CM.TankRenderer;
   const ManometerRenderer = CM.ManometerRenderer;
+  const ConduitRenderer = CM.ConduitRenderer;
   const RailRenderer = CM.RailRenderer;
   const NodeRenderer = CM.NodeRenderer;
   const Level1 = CM.Level1;
@@ -330,6 +331,9 @@
       });
 
       if (activeLevel) {
+        if (ConduitRenderer) {
+          ConduitRenderer.render(ctx, activeLevel, pState, t);
+        }
         const iState = input.getState();
         RailRenderer.render(ctx, activeLevel.rails, {
           time: t,

@@ -133,7 +133,22 @@
     };
   }
 
+  function describePropagation(pressureState) {
+    if (!pressureState || !pressureState.hasAux) {
+      return { active: false, auxDelta: 0, toA: 0, toB: 0, safe: true };
+    }
+    const auxDelta = round1(pressureState.pressureC - pressureState.auxNeutral);
+    return {
+      active: Math.abs(auxDelta) > 0.01,
+      auxDelta,
+      toA: pressureState.propA,
+      toB: pressureState.propB,
+      safe: pressureState.auxInSafeBand
+    };
+  }
+
   return {
-    calculatePressureState
+    calculatePressureState,
+    describePropagation
   };
 });
