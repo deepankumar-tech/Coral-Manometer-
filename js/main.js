@@ -204,6 +204,21 @@
         loadLevel(store.state.currentLevelIndex);
       });
     }
+    const btnNextLevel = document.getElementById('btn-next-level');
+    if (btnNextLevel) {
+      btnNextLevel.addEventListener('click', function () {
+        if (completeScreen) completeScreen.classList.add('hidden');
+        loadLevel(Math.min(levels.length - 1, store.state.currentLevelIndex + 1));
+      });
+    }
+    const btnVictoryReplay = document.getElementById('btn-victory-replay');
+    const victoryScreen = document.getElementById('screen-victory');
+    if (btnVictoryReplay) {
+      btnVictoryReplay.addEventListener('click', function () {
+        if (victoryScreen) victoryScreen.classList.add('hidden');
+        loadLevel(0);
+      });
+    }
 
     function finishLevelWin() {
       const breakdown = Rules.calculateScoreBreakdown({
@@ -334,6 +349,8 @@
         ripple: fluid ? fluid.state.ripple : 0,
         deltaP: pState.deltaP,
         balanced: pState.isBalanced,
+        hasAux: Boolean(pState.hasAux),
+        auxInSafeBand: pState.auxInSafeBand,
         stabilityProgress,
         overloadRatio: store.state.overloadMeter / 100,
         time: t

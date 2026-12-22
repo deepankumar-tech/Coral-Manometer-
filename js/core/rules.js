@@ -60,8 +60,9 @@
       };
     }
 
-    // Track continuous equilibrium hold
-    if (pressureState && pressureState.isBalanced) {
+    // Track continuous equilibrium hold (Level 2 requires Aux Chamber C in safe band too)
+    const auxOk = !pressureState || !pressureState.hasAux || pressureState.auxInSafeBand;
+    if (pressureState && pressureState.isBalanced && auxOk) {
       gameState.stabilityTime = Math.min(
         gameState.requiredStabilityTime,
         gameState.stabilityTime + safeDt
@@ -80,7 +81,9 @@
     if (gameState.stabilityTime >= gameState.requiredStabilityTime) {
       return {
         outcome: 'win',
-        reason: 'Equilibrium stabilized!'
+        reason: pressureState && pressureState.hasAux
+          ? 'Reef network equilibrium and Auxiliary Chamber C stabilized!'
+          : 'Equilibrium stabilized!'
       };
     }
 

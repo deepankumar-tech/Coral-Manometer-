@@ -259,7 +259,10 @@
     // Subtle directional equalization cue above bottom badge
     const cueY = badgeY - 36;
     ctx.font = '700 11.5px "Segoe UI", system-ui, sans-serif';
-    if (balanced) {
+    if (s.hasAux && s.auxInSafeBand === false) {
+      ctx.fillStyle = '#ff6b81';
+      ctx.fillText('AUX C OUT OF SAFE BAND (6–16 kPa)!', badgeX, cueY);
+    } else if (balanced) {
       ctx.fillStyle = '#7dffbf';
       ctx.fillText(
         `HOLD EQUILIBRIUM · ${Math.round(stabProgress * 100)}%`,
