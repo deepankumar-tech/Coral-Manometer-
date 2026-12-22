@@ -7,6 +7,7 @@
   const Config = CM.Config;
   const Canvas = CM.Canvas;
   const State = CM.State;
+  const BackgroundRenderer = CM.BackgroundRenderer;
 
   function boot() {
     const canvas = document.getElementById('game-canvas');
@@ -20,13 +21,21 @@
     }
 
     function render(ctx, vp) {
-      // Base pelagic backdrop until dedicated background renderer is attached
-      const grad = ctx.createLinearGradient(0, 0, 0, vp.cssHeight);
-      grad.addColorStop(0, Config.COLORS.deepTop);
-      grad.addColorStop(0.55, Config.COLORS.deepMid);
-      grad.addColorStop(1, Config.COLORS.deepBottom);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, vp.cssWidth, vp.cssHeight);
+      if (BackgroundRenderer) {
+        BackgroundRenderer.render(
+          ctx,
+          viewport,
+          store.state.worldTime,
+          store.state.currentLevelIndex === 1
+        );
+      } else {
+        const grad = ctx.createLinearGradient(0, 0, 0, vp.cssHeight);
+        grad.addColorStop(0, Config.COLORS.deepTop);
+        grad.addColorStop(0.55, Config.COLORS.deepMid);
+        grad.addColorStop(1, Config.COLORS.deepBottom);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, vp.cssWidth, vp.cssHeight);
+      }
     }
 
     viewport.startLoop(update, render);
