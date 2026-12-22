@@ -1,82 +1,280 @@
 /**
- * Coral Manometer — Main Application Bootstrap
- * Orchestrates canvas loop, game state, simulation modules, renderers, input, HUD, and audio.
+ * Coral Manometer — Main Application Orchestrator
+ * Connects viewport, state store, physics, validation, renderers, levels, and input controller.
  */
 (function () {
   const CM = window.CoralManometer || {};
   const Config = CM.Config;
   const Canvas = CM.Canvas;
   const State = CM.State;
+  const PressurePhysics = CM.PressurePhysics;
+  const FluidPhysics = CM.FluidPhysics;
+  const Nodes = CM.Nodes;
+  const Rails = CM.Rails;
+  const Validation = CM.Validation;
+  const InputController = CM.InputController;
   const BackgroundRenderer = CM.BackgroundRenderer;
   const CoralRenderer = CM.CoralRenderer;
   const ParticleSystem = CM.ParticleSystem;
   const TankRenderer = CM.TankRenderer;
   const ManometerRenderer = CM.ManometerRenderer;
-  const FluidPhysics = CM.FluidPhysics;
+  const RailRenderer = CM.RailRenderer;
+  const NodeRenderer = CM.NodeRenderer;
+  const Level1 = CM.Level1;
 
   function boot() {
     const canvas = document.getElementById('game-canvas');
     if (!canvas || !Canvas || !State) return;
 
     const viewport = Canvas.createCanvasViewport(canvas);
-    const store = State.createGameStore({ totalLevels: 2 });
+    const levels = [];
+    if (Level1) levels.push(Level1.createLevel1);
+
+    const store = State.createGameStore({ totalLevels: Math.max(1, levels.length) });
     const particles = ParticleSystem ? ParticleSystem.createParticleSystem() : null;
     const fluid = FluidPhysics ? FluidPhysics.createFluidSimulation() : null;
-    let previewDelta = 0;
+
+    let activeLevel = null;
+    let activeNodes = [];
+    let pressureState = null;
+    let repulsionArcs = [];
+
+    function recalcPressure(snapFluid) {
+      if (!activeLevel || !PressurePhysics) return;
+      pressureState = PressurePhysics.calculatePressureState({
+        baseA: activeLevel.baseA,
+        baseB: activeLevel.baseB,
+        baseC: activeLevel.baseC,
+        hasAux: activeLevel.hasAux,
+        auxNeutral: activeLevel.auxNeutral,
+        auxSafeMin: activeLevel.auxSafeMin,
+        auxSafeMax: activeLevel.auxSafeMax,
+        propagation: activeLevel.propagation,
+        tolerance: activeLevel.tolerance,
+        overloadThreshold: activeLevel.overloadThreshold,
+        overloadDeltaThreshold: activeLevel.overloadDeltaThreshold,
+        rails: activeLevel.rails,
+        nodes: activeNodes
+      });
+      if (snapFluid && fluid) {
+        fluid.snapToDelta(pressureState.deltaP);
+      }
+    }
+
+    function loadLevel(index) {
+      const factory = levels[index] || levels[0];
+      if (!factory) return;
+      activeLevel = factory();
+      activeNodes = Nodes.createNodes(activeLevel.nodes);
+      Nodes.syncNodeTargets(activeNodes, Rails, activeLevel.rails);
+      Nodes.snapNodesToTargets(activeNodes);
+      repulsionArcs = [];
+      store.startLevel(index, activeLevel);
+      recalcPressure(true);
+    }
+
+    function pushRepulsionArc(nodeA, nodeB) {
+      repulsionArcs.push({
+        x1: nodeA.x,
+        y1: nodeA.y,
+        x2: nodeB.x,
+        y2: nodeB.y,
+        charge: nodeA.charge,
+        ttl: 0.48
+      });
+    }
+
+    function attemptMove(node, targetSlot) {
+      if (!activeLevel || store.state.screen !== State.SCREENS.PLAYING) return false;
+      const rail = Rails.findRail(activeLevel.rails, node.railId);
+      if (!rail) return false;
+
+      const check = Validation.validateMove({
+        node,
+        rail,
+        nodes: activeNodes,
+        targetSlot
+      });
+
+      if (!check.valid) {
+        if (check.code !== 'same') {
+          Nodes.triggerNodeShake(node, 7, 0.34);
+          store.setFeedback(check.reason, check.code.indexOf('same_charge') === 0 ? 'warn' : 'danger', 3.2);
+          if (check.blockerNode && check.code.indexOf('same_charge') === 0) {
+            pushRepulsionArc(node, check.blockerNode);
+            if (particles) {
+              const mx = (node.x + check.blockerNode.x) * 0.5;
+              const my = (node.y + check.blockerNode.y) * 0.5;
+              particles.emitSparks(mx, my, node.charge === '+' ? '#ff9f6e' : '#5ef2ff', 14);
+            }
+          }
+          viewport.triggerShake(4, 0.16);
+        }
+        return false;
+      }
+
+      node.slotIndex = targetSlot;
+      Nodes.syncNodeTargets(activeNodes, Rails, activeLevel.rails);
+      store.recordMove();
+      recalcPressure(false);
+
+      if (fluid) {
+        fluid.impulse(pressureState.deltaP * 2.2);
+      }
+      if (particles) {
+        particles.emitBubbles(node.targetX, node.targetY, 10);
+      }
+      store.setFeedback(
+        pressureState.isBalanced
+          ? 'Equilibrium reached! Hold steady to calibrate.'
+          : `Moved ${node.label} → ΔP is now ${pressureState.deltaP > 0 ? '+' : ''}${pressureState.deltaP.toFixed(1)} kPa.`,
+        pressureState.isBalanced ? 'success' : 'info',
+        2.6
+      );
+      return true;
+    }
+
+    const input = InputController.createInputController({
+      canvas,
+      viewport,
+      getContext() {
+        return {
+          interactive: store.state.screen === State.SCREENS.PLAYING && Boolean(activeLevel),
+          nodes: activeNodes,
+          rails: activeLevel ? activeLevel.rails : [],
+          getRail(id) {
+            return activeLevel ? Rails.findRail(activeLevel.rails, id) : null;
+          },
+          hitTestNode(wx, wy) {
+            return Nodes.hitTestNode(activeNodes, wx, wy, 10);
+          },
+          hitTestSlot(wx, wy, restrictRailId) {
+            return activeLevel ? Rails.hitTestSlot(activeLevel.rails, wx, wy, restrictRailId, 38) : null;
+          },
+          getNearestSlot(railId, wx) {
+            const rail = activeLevel ? Rails.findRail(activeLevel.rails, railId) : null;
+            return rail ? Rails.getNearestSlot(rail, wx) : null;
+          }
+        };
+      },
+      callbacks: {
+        onAttemptMove: attemptMove,
+        onPickSound(node) {
+          if (particles) particles.emitBubbles(node.x, node.y, 5);
+        }
+      }
+    });
+
+    // Basic title start wiring until full HUD module is connected
+    const btnPlay = document.getElementById('btn-play');
+    const titleScreen = document.getElementById('screen-title');
+    if (btnPlay) {
+      btnPlay.addEventListener('click', function () {
+        if (titleScreen) titleScreen.classList.add('hidden');
+        loadLevel(0);
+      });
+    }
+
+    function computePreviews() {
+      const iState = input.getState();
+      const activeId = iState.draggingId || iState.selectedId;
+      if (!activeId || !activeLevel || store.state.screen !== State.SCREENS.PLAYING) return null;
+      const node = activeNodes.find(function (n) {
+        return n.id === activeId;
+      });
+      if (!node) return null;
+      const rail = Rails.findRail(activeLevel.rails, node.railId);
+      return Validation.computeSlotPreviews({
+        node,
+        rail,
+        nodes: activeNodes
+      });
+    }
 
     function update(dt) {
       store.state.worldTime += dt;
-      previewDelta = Math.sin(store.state.worldTime * 0.75) * 6;
-      if (fluid) fluid.update(dt, previewDelta);
       if (particles) particles.update(dt);
+
+      if (activeLevel && pressureState) {
+        Nodes.updateNodeVisuals(activeNodes, dt);
+        if (fluid) fluid.update(dt, pressureState.deltaP);
+        for (let i = repulsionArcs.length - 1; i >= 0; i--) {
+          repulsionArcs[i].ttl -= dt;
+          if (repulsionArcs[i].ttl <= 0) repulsionArcs.splice(i, 1);
+        }
+      }
     }
 
-    function render(ctx, vp) {
+    function render(ctx) {
       const t = store.state.worldTime;
-      if (BackgroundRenderer) {
-        BackgroundRenderer.render(ctx, viewport, t, store.state.currentLevelIndex === 1);
-      } else {
-        const grad = ctx.createLinearGradient(0, 0, 0, vp.cssHeight);
-        grad.addColorStop(0, Config.COLORS.deepTop);
-        grad.addColorStop(0.55, Config.COLORS.deepMid);
-        grad.addColorStop(1, Config.COLORS.deepBottom);
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, vp.cssWidth, vp.cssHeight);
-      }
+      const pState = pressureState || {
+        pressureA: 17,
+        pressureB: 9,
+        deltaP: 8,
+        harmony: 0.25,
+        isBalanced: false
+      };
+
+      BackgroundRenderer.render(ctx, viewport, t, store.state.currentLevelIndex === 1);
 
       viewport.enterWorldSpace();
       if (particles) particles.renderAmbient(ctx, t);
-      if (ManometerRenderer) {
-        ManometerRenderer.render(ctx, {
-          leftOffset: fluid ? fluid.state.leftOffset : previewDelta * 11,
-          rightOffset: fluid ? fluid.state.rightOffset : -previewDelta * 11,
-          ripple: fluid ? fluid.state.ripple : 0,
-          deltaP: previewDelta,
-          balanced: Math.abs(previewDelta) < 0.35,
-          time: t
-        });
-      }
-      if (TankRenderer) {
-        TankRenderer.render(ctx, {
-          pressureA: 14 + previewDelta * 0.5,
-          pressureB: 14 - previewDelta * 0.5,
-          balanced: Math.abs(previewDelta) < 0.35,
+
+      ManometerRenderer.render(ctx, {
+        leftOffset: fluid ? fluid.state.leftOffset : pState.deltaP * 11,
+        rightOffset: fluid ? fluid.state.rightOffset : -pState.deltaP * 11,
+        ripple: fluid ? fluid.state.ripple : 0,
+        deltaP: pState.deltaP,
+        balanced: pState.isBalanced,
+        time: t
+      });
+
+      TankRenderer.render(ctx, {
+        pressureA: pState.pressureA,
+        pressureB: pState.pressureB,
+        balanced: pState.isBalanced,
+        time: t,
+        showAux: Boolean(activeLevel && activeLevel.hasAux)
+      });
+
+      if (activeLevel) {
+        const iState = input.getState();
+        RailRenderer.render(ctx, activeLevel.rails, {
           time: t,
-          showAux: false
+          slotPreviews: computePreviews(),
+          hoveredSlot: iState.hoveredSlot
+        });
+        NodeRenderer.render(ctx, activeNodes, {
+          time: t,
+          selectedId: iState.selectedId,
+          hoveredId: iState.hoveredId,
+          repulsionArcs
         });
       }
-      if (CoralRenderer) {
-        CoralRenderer.render(ctx, t, 0.25);
-      }
+
+      CoralRenderer.render(ctx, t, pState.harmony);
       if (particles) particles.renderBursts(ctx);
       viewport.exitWorldSpace();
+    }
+
+    // Load Level 1 behind the title screen so the live canvas showcases the real apparatus
+    if (levels.length) {
+      activeLevel = levels[0]();
+      activeNodes = Nodes.createNodes(activeLevel.nodes);
+      Nodes.syncNodeTargets(activeNodes, Rails, activeLevel.rails);
+      Nodes.snapNodesToTargets(activeNodes);
+      recalcPressure(true);
     }
 
     viewport.startLoop(update, render);
 
     window.__coralApp = {
       viewport,
-      store
+      store,
+      loadLevel,
+      getActiveState: function () {
+        return { activeLevel, activeNodes, pressureState };
+      }
     };
   }
 
