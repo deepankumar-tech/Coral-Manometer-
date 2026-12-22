@@ -238,6 +238,80 @@
     ctx.font = '700 15px "Cascadia Code", Consolas, monospace';
     ctx.fillText(`${sign}${deltaP.toFixed(1)} kPa`, badgeX, badgeY + 9);
 
+    // Equilibrium stabilization progress bar inside bottom badge
+    const stabProgress = Math.max(0, Math.min(1, s.stabilityProgress || 0));
+    if (stabProgress > 0 || balanced) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.beginPath();
+      ctx.roundRect(badgeX - 74, badgeY + 26, 148, 7, 4);
+      ctx.fill();
+
+      const fillGrad = ctx.createLinearGradient(badgeX - 74, 0, badgeX + 74, 0);
+      fillGrad.addColorStop(0, '#35e6ff');
+      fillGrad.addColorStop(0.6, '#6effb8');
+      fillGrad.addColorStop(1, '#ffd166');
+      ctx.fillStyle = fillGrad;
+      ctx.beginPath();
+      ctx.roundRect(badgeX - 74, badgeY + 26, 148 * Math.max(0.04, stabProgress), 7, 4);
+      ctx.fill();
+    }
+
+    // Subtle directional equalization cue above bottom badge
+    const cueY = badgeY - 36;
+    ctx.font = '700 11.5px "Segoe UI", system-ui, sans-serif';
+    if (balanced) {
+      ctx.fillStyle = '#7dffbf';
+      ctx.fillText(
+        `HOLD EQUILIBRIUM · ${Math.round(stabProgress * 100)}%`,
+        badgeX,
+        cueY
+      );
+    } else if (deltaP > 0.25) {
+      ctx.fillStyle = '#ffd166';
+      ctx.fillText('A > B  ·  Lower A or raise B  →', badgeX, cueY);
+    } else if (deltaP < -0.25) {
+      ctx.fillStyle = '#5ef2ff';
+      ctx.fillText('←  Raise A or lower B  ·  B > A', badgeX, cueY);
+    }
+
+    // Differential indicator arrow between fluid meniscus levels on inner side
+    const leftDiffY = leftFluidY - neutralY;
+    if (Math.abs(leftDiffY) > 10) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 209, 102, 0.55)';
+      ctx.lineWidth = 2;
+      const bracketX = leftX + tubeW * 0.5 + 26;
+      ctx.beginPath();
+      ctx.moveTo(bracketX, neutralY);
+      ctx.lineTo(bracketX, leftFluidY);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 209, 102, 0.72)';
+      ctx.beginPath();
+      const arrowDir = leftDiffY > 0 ? 1 : -1;
+      ctx.moveTo(bracketX, leftFluidY);
+      ctx.lineTo(bracketX - 4, leftFluidY - arrowDir * 7);
+      ctx.lineTo(bracketX + 4, leftFluidY - arrowDir * 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Optional overload bar indicator directly under the stabilization zone
+    const overload = Math.max(0, Math.min(1, s.overloadRatio || 0));
+    if (overload > 0.01) {
+      ctx.fillStyle = 'rgba(4, 18, 28, 0.88)';
+      ctx.beginPath();
+      ctx.roundRect(badgeX - 88, badgeY + 38, 176, 12, 6);
+      ctx.fill();
+      ctx.fillStyle = overload > 0.65 ? '#ff4d6d' : '#ff9e44';
+      ctx.beginPath();
+      ctx.roundRect(badgeX - 86, badgeY + 40, 172 * overload, 8, 4);
+      ctx.fill();
+      ctx.fillStyle = '#ffecee';
+      ctx.font = '700 8.5px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(`OVERPRESSURE ${Math.round(overload * 100)}%`, badgeX, badgeY + 44.5);
+    }
+
     ctx.restore();
   }
 

@@ -202,6 +202,23 @@
           repulsionArcs[i].ttl -= dt;
           if (repulsionArcs[i].ttl <= 0) repulsionArcs.splice(i, 1);
         }
+
+        if (store.state.screen === State.SCREENS.PLAYING) {
+          store.tickFeedback(dt, activeLevel.hint);
+
+          // Pressure equalization stabilization timer
+          if (pressureState.isBalanced) {
+            store.state.stabilityTime = Math.min(
+              store.state.requiredStabilityTime,
+              store.state.stabilityTime + dt
+            );
+            if (particles && Math.random() < dt * 9) {
+              particles.emitBubbles(600, 560, 2);
+            }
+          } else {
+            store.state.stabilityTime = Math.max(0, store.state.stabilityTime - dt * 1.15);
+          }
+        }
       }
     }
 
@@ -214,6 +231,9 @@
         harmony: 0.25,
         isBalanced: false
       };
+      const stabilityProgress = store.state.requiredStabilityTime > 0
+        ? store.state.stabilityTime / store.state.requiredStabilityTime
+        : 0;
 
       BackgroundRenderer.render(ctx, viewport, t, store.state.currentLevelIndex === 1);
 
@@ -226,8 +246,31 @@
         ripple: fluid ? fluid.state.ripple : 0,
         deltaP: pState.deltaP,
         balanced: pState.isBalanced,
+        stabilityProgress,
+        overloadRatio: store.state.overloadMeter / 100,
         time: t
       });
+
+      // Subtle chamber objective banner above upper rail (Level 1)
+      if (activeLevel && !activeLevel.hasAux) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(4, 24, 38, 0.84)';
+        ctx.beginPath();
+        ctx.roundRect(450, 148, 300, 44, 12);
+        ctx.fill();
+        ctx.strokeStyle = pState.isBalanced ? '#6effb8' : 'rgba(112, 224, 240, 0.36)';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#9bc4d3';
+        ctx.font = '700 10px "Segoe UI", system-ui, sans-serif';
+        ctx.fillText(`CHAMBER 1 · ${activeLevel.title.toUpperCase()}`, 600, 161);
+        ctx.fillStyle = pState.isBalanced ? '#6effb8' : '#eaf9fc';
+        ctx.font = '700 12.5px "Cascadia Code", Consolas, monospace';
+        ctx.fillText(`GOAL: |ΔP| ≤ ${activeLevel.tolerance.toFixed(2)} kPa  (PAR ${activeLevel.parMoves})`, 600, 179);
+        ctx.restore();
+      }
 
       TankRenderer.render(ctx, {
         pressureA: pState.pressureA,
