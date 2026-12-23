@@ -406,11 +406,12 @@ test('All JS source files parse cleanly and index.html references existing scrip
   let match;
   const referenced = [];
   while ((match = scriptRegex.exec(html)) !== null) {
-    referenced.push(match[1]);
-    const full = path.join(rootDir, match[1]);
-    assert.ok(fs.existsSync(full), `Missing script referenced by index.html: ${match[1]}`);
+    const cleanPath = match[1].split('?')[0];
+    referenced.push(cleanPath);
+    const full = path.join(rootDir, cleanPath);
+    assert.ok(fs.existsSync(full), `Missing script referenced by index.html: ${cleanPath}`);
     const code = fs.readFileSync(full, 'utf8');
-    new vm.Script(code, { filename: match[1] });
+    new vm.Script(code, { filename: cleanPath });
   }
   assert.ok(referenced.length >= 16, `Expected >= 16 scripts, found ${referenced.length}`);
   assert.strictEqual(referenced[referenced.length - 1], 'js/main.js', 'js/main.js must load last');

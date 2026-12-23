@@ -1,6 +1,6 @@
 {
   "name": "coral-manometer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "An interactive HTML5 Canvas hydrostatic pressure balancing puzzle game set in a bioluminescent coral reef.",
   "homepage": "https://deepankumar-tech.github.io/Coral-Manometer-/",
   "main": "index.html",
