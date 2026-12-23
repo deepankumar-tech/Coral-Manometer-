@@ -433,6 +433,10 @@
         ctx.restore();
       }
 
+      if (activeLevel && ConduitRenderer) {
+        ConduitRenderer.render(ctx, activeLevel, pState, t);
+      }
+
       TankRenderer.render(ctx, {
         pressureA: pState.pressureA,
         pressureB: pState.pressureB,
@@ -445,9 +449,6 @@
       });
 
       if (activeLevel) {
-        if (ConduitRenderer) {
-          ConduitRenderer.render(ctx, activeLevel, pState, t);
-        }
         const iState = input.getState();
         RailRenderer.render(ctx, activeLevel.rails, {
           time: t,

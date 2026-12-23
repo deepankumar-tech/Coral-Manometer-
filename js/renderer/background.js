@@ -33,7 +33,9 @@
   ];
 
   function drawBackdrop(ctx, cssWidth, cssHeight, time, isLevel2) {
-    const grad = ctx.createLinearGradient(0, 0, 0, cssHeight);
+    const safeW = Number.isFinite(cssWidth) && cssWidth > 0 ? cssWidth : W;
+    const safeH = Number.isFinite(cssHeight) && cssHeight > 0 ? cssHeight : H;
+    const grad = ctx.createLinearGradient(0, 0, 0, safeH);
     if (isLevel2) {
       grad.addColorStop(0, '#041a2b');
       grad.addColorStop(0.45, '#072b47');
@@ -46,21 +48,21 @@
       grad.addColorStop(1, COLORS.deepBottom);
     }
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, cssWidth, cssHeight);
+    ctx.fillRect(0, 0, safeW, safeH);
 
     // Subtle upper sunlit surface halo
     const sunGrad = ctx.createRadialGradient(
-      cssWidth * 0.5,
-      -cssHeight * 0.08,
+      safeW * 0.5,
+      -safeH * 0.08,
       20,
-      cssWidth * 0.5,
-      cssHeight * 0.12,
-      cssWidth * 0.62
+      safeW * 0.5,
+      safeH * 0.12,
+      Math.max(40, safeW * 0.62)
     );
     sunGrad.addColorStop(0, isLevel2 ? 'rgba(98, 224, 255, 0.14)' : 'rgba(116, 245, 240, 0.18)');
     sunGrad.addColorStop(1, 'rgba(6, 48, 70, 0)');
     ctx.fillStyle = sunGrad;
-    ctx.fillRect(0, 0, cssWidth, cssHeight * 0.65);
+    ctx.fillRect(0, 0, safeW, safeH * 0.65);
 
     // Soft caustic wave bands near surface
     ctx.save();
@@ -69,8 +71,8 @@
     ctx.lineWidth = 2;
     for (let i = 0; i < 3; i++) {
       ctx.beginPath();
-      const baseY = cssHeight * (0.04 + i * 0.035);
-      for (let x = 0; x <= cssWidth; x += 28) {
+      const baseY = safeH * (0.04 + i * 0.035);
+      for (let x = 0; x <= safeW; x += 28) {
         const y = baseY + Math.sin(x * 0.01 + time * (0.6 + i * 0.2) + i) * 8;
         if (x === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
@@ -242,7 +244,9 @@
   }
 
   function render(ctx, vp, time, isLevel2) {
-    drawBackdrop(ctx, vp.cssWidth, vp.cssHeight, time, isLevel2);
+    const cssWidth = (vp && vp.state ? vp.state.cssWidth : vp && vp.cssWidth) || W;
+    const cssHeight = (vp && vp.state ? vp.state.cssHeight : vp && vp.cssHeight) || H;
+    drawBackdrop(ctx, cssWidth, cssHeight, time, isLevel2);
     vp.enterWorldSpace();
     drawSunRays(ctx, time, isLevel2);
     drawSeabed(ctx, time);

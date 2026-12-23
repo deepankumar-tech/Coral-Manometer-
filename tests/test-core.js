@@ -416,6 +416,128 @@ test('All JS source files parse cleanly and index.html references existing scrip
   assert.strictEqual(referenced[referenced.length - 1], 'js/main.js', 'js/main.js must load last');
 });
 
+test('All renderers execute without non-finite Canvas arguments for Level 1 and Level 2', function () {
+  function assertFinite(name, args) {
+    args.forEach(function (val, idx) {
+      if (typeof val === 'number' && !Number.isFinite(val)) {
+        throw new Error(`Non-finite numeric arg ${idx} passed to ${name}: ${val}`);
+      }
+    });
+  }
+
+  function makeGrad() {
+    return { addColorStop() {} };
+  }
+
+  const mockCtx = {
+    save() {},
+    restore() {},
+    translate(...a) { assertFinite('translate', a); },
+    scale(...a) { assertFinite('scale', a); },
+    rotate(...a) { assertFinite('rotate', a); },
+    beginPath() {},
+    closePath() {},
+    moveTo(...a) { assertFinite('moveTo', a); },
+    lineTo(...a) { assertFinite('lineTo', a); },
+    quadraticCurveTo(...a) { assertFinite('quadraticCurveTo', a); },
+    arc(...a) { assertFinite('arc', a); },
+    ellipse(...a) { assertFinite('ellipse', a); },
+    rect(...a) { assertFinite('rect', a); },
+    roundRect(...a) { assertFinite('roundRect', a); },
+    fillRect(...a) { assertFinite('fillRect', a); },
+    strokeRect(...a) { assertFinite('strokeRect', a); },
+    clearRect(...a) { assertFinite('clearRect', a); },
+    fill() {},
+    stroke() {},
+    clip() {},
+    setLineDash() {},
+    fillText() {},
+    createLinearGradient(...a) { assertFinite('createLinearGradient', a); return makeGrad(); },
+    createRadialGradient(...a) { assertFinite('createRadialGradient', a); return makeGrad(); }
+  };
+
+  globalThis.CoralManometer = { Config, Rails };
+  const BackgroundRenderer = require('../js/renderer/background.js');
+  const CoralRenderer = require('../js/renderer/corals.js');
+  const ParticleSystem = require('../js/renderer/particles.js');
+  const TankRenderer = require('../js/renderer/tanks.js');
+  const ManometerRenderer = require('../js/renderer/manometer.js');
+  const ConduitRenderer = require('../js/renderer/conduits.js');
+  const RailRenderer = require('../js/renderer/rails.js');
+  const BarrierRenderer = require('../js/renderer/barriers.js');
+  const NodeRenderer = require('../js/renderer/nodes.js');
+
+  const mockVp = {
+    state: { cssWidth: 1280, cssHeight: 800 },
+    enterWorldSpace() {},
+    exitWorldSpace() {}
+  };
+  const particles = ParticleSystem.createParticleSystem();
+  particles.emitBubbles(300, 300, 4);
+  particles.emitSparks(400, 300, '#ffd166', 4);
+  particles.emitShards(500, 300, 4);
+  particles.emitBloom(600, 300, 4);
+  particles.update(0.016);
+
+  [Level1.createLevel1(), Level2.createLevel2()].forEach(function (lvl) {
+    const nodes = Nodes.createNodes(lvl.nodes);
+    Nodes.syncNodeTargets(nodes, Rails, lvl.rails);
+    Nodes.snapNodesToTargets(nodes);
+    const barriers = Barriers.createBarriers(lvl.barriers);
+    const pState = Pressure.calculatePressureState({
+      baseA: lvl.baseA,
+      baseB: lvl.baseB,
+      baseC: lvl.baseC,
+      hasAux: lvl.hasAux,
+      auxNeutral: lvl.auxNeutral,
+      auxSafeMin: lvl.auxSafeMin,
+      auxSafeMax: lvl.auxSafeMax,
+      propagation: lvl.propagation,
+      tolerance: lvl.tolerance,
+      rails: lvl.rails,
+      nodes
+    });
+
+    BackgroundRenderer.render(mockCtx, mockVp, 1.2, lvl.index === 1);
+    particles.renderAmbient(mockCtx, 1.2);
+    ManometerRenderer.render(mockCtx, {
+      leftOffset: 24,
+      rightOffset: -24,
+      ripple: 0.4,
+      deltaP: pState.deltaP,
+      balanced: pState.isBalanced,
+      hasAux: Boolean(pState.hasAux),
+      auxInSafeBand: pState.auxInSafeBand,
+      stabilityProgress: 0.5,
+      overloadRatio: 0.2,
+      time: 1.2
+    });
+    TankRenderer.render(mockCtx, {
+      pressureA: pState.pressureA,
+      pressureB: pState.pressureB,
+      pressureC: pState.pressureC,
+      auxSafeMin: pState.auxSafeMin,
+      auxSafeMax: pState.auxSafeMax,
+      balanced: pState.isBalanced,
+      showAux: Boolean(lvl.hasAux),
+      time: 1.2
+    });
+    ConduitRenderer.render(mockCtx, lvl, pState, 1.2);
+    RailRenderer.render(mockCtx, lvl.rails, { time: 1.2 });
+    BarrierRenderer.render(mockCtx, barriers, lvl.rails, 1.2);
+    // Also exercise warning and active barrier draw paths
+    for (let i = 0; i < 65; i++) Barriers.updateBarriers(barriers, 0.1);
+    BarrierRenderer.render(mockCtx, barriers, lvl.rails, 6.5);
+    NodeRenderer.render(mockCtx, nodes, {
+      time: 1.2,
+      selectedId: nodes[0].id,
+      repulsionArcs: [{ x1: 300, y1: 250, x2: 390, y2: 250, charge: '+' }]
+    });
+    CoralRenderer.render(mockCtx, 1.2, pState.harmony);
+    particles.renderBursts(mockCtx);
+  });
+});
+
 console.log(`\nSummary: ${passed} passed, ${failed} failed\n`);
 if (failed > 0) {
   process.exit(1);

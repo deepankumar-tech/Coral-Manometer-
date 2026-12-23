@@ -68,10 +68,10 @@
         : 'rgba(145, 206, 222, 0.34)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(x - 28, y - 34);
-    ctx.lineTo(x - 28, y - 24);
-    ctx.moveTo(x + 28, y - 34);
-    ctx.lineTo(x + 28, y - 24);
+    ctx.moveTo(x - 29, y - 39);
+    ctx.lineTo(x - 29, y - 30);
+    ctx.moveTo(x + 29, y - 39);
+    ctx.lineTo(x + 29, y - 30);
     ctx.stroke();
 
     if (barrier.phase === 'clear') {
@@ -85,10 +85,10 @@
         ctx.arc(x + dx, y + dy, 2, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.fillStyle = 'rgba(10, 44, 62, 0.72)';
-      ctx.fillRect(x - 22, y - 38, 44, 4);
-      ctx.fillStyle = 'rgba(110, 224, 240, 0.45)';
-      ctx.fillRect(x - 22, y - 38, 44 * rem, 4);
+      ctx.fillStyle = 'rgba(10, 44, 62, 0.78)';
+      ctx.fillRect(x - 24, y - 42, 48, 4);
+      ctx.fillStyle = 'rgba(110, 224, 240, 0.55)';
+      ctx.fillRect(x - 24, y - 42, 48 * rem, 4);
     } else if (barrier.phase === 'warning') {
       // Pulsing amber calcite telegraph warning
       const pulse = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 14));
@@ -98,7 +98,7 @@
       ctx.lineWidth = 2.6;
       ctx.setLineDash([6, 4]);
       ctx.beginPath();
-      ctx.roundRect(x - 29, y - 32, 58, 60, 12);
+      ctx.roundRect(x - 30, y - 34, 60, 60, 12);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
@@ -106,16 +106,25 @@
       // Growing nascent crystal preview tips
       drawCrystalCluster(ctx, x, y + 6, 0.22 + barrier.phaseProgress * 0.35, 0.35 + pulse * 0.25);
 
-      // Amber telegraph countdown bar + label
-      ctx.fillStyle = 'rgba(30, 18, 4, 0.9)';
-      ctx.fillRect(x - 26, y - 46, 52, 12);
+      // Amber telegraph badge with separate progress strip underneath
+      ctx.fillStyle = 'rgba(30, 18, 4, 0.94)';
+      ctx.beginPath();
+      ctx.roundRect(x - 28, y - 56, 56, 18, 4);
+      ctx.fill();
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
       ctx.fillStyle = '#ffd166';
-      ctx.fillRect(x - 25, y - 45, 50 * barrier.phaseProgress, 10);
-      ctx.fillStyle = '#1d1202';
-      ctx.font = '800 8px "Segoe UI", system-ui, sans-serif';
+      ctx.font = '800 8.5px "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('TIDE!', x, y - 40);
+      ctx.fillText('TIDE!', x, y - 49);
+
+      ctx.fillStyle = 'rgba(255, 209, 102, 0.22)';
+      ctx.fillRect(x - 25, y - 43, 50, 3);
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(x - 25, y - 43, 50 * barrier.phaseProgress, 3);
     } else if (barrier.phase === 'active') {
       // Solid calcified mineral barrier with quick grow-in and dissolve flicker
       const grow = barrier.phaseProgress < 0.14 ? barrier.phaseProgress / 0.14 : 1;
@@ -135,21 +144,26 @@
 
       drawCrystalCluster(ctx, x, y + 2, grow, dissolve);
 
-      // Remaining lock countdown bar
+      // Locked badge with separate countdown strip underneath
       const rem = 1 - barrier.phaseProgress;
-      ctx.fillStyle = 'rgba(4, 24, 38, 0.9)';
+      ctx.fillStyle = 'rgba(4, 24, 38, 0.94)';
       ctx.beginPath();
-      ctx.roundRect(x - 26, y - 46, 52, 12, 4);
+      ctx.roundRect(x - 28, y - 56, 56, 18, 4);
       ctx.fill();
-      ctx.fillStyle = '#8ef0ff';
-      ctx.beginPath();
-      ctx.roundRect(x - 25, y - 45, 50 * rem, 10, 3);
-      ctx.fill();
-      ctx.fillStyle = '#031e2c';
-      ctx.font = '800 8px "Segoe UI", system-ui, sans-serif';
+      ctx.strokeStyle = '#8ef0ff';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.fillStyle = '#c8f8ff';
+      ctx.font = '800 8.5px "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('LOCKED', x, y - 40);
+      ctx.fillText('LOCKED', x, y - 49);
+
+      ctx.fillStyle = 'rgba(142, 240, 255, 0.22)';
+      ctx.fillRect(x - 25, y - 43, 50, 3);
+      ctx.fillStyle = '#8ef0ff';
+      ctx.fillRect(x - 25, y - 43, 50 * rem, 3);
     }
 
     ctx.restore();
